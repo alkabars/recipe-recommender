@@ -1,0 +1,110 @@
+[
+  {
+    "id": 1,
+    "title": "Lemon chickpea salad",
+    "diets": [
+      "vegan",
+      "vegetarian",
+      "gluten free",
+      "dairy free"
+    ],
+    "allergens": [],
+    "summary": "Illustrative recipe: chickpeas, cucumber, tomato, lemon and olive oil."
+  },
+  {
+    "id": 2,
+    "title": "Tomato basil pasta",
+    "diets": [
+      "vegan",
+      "vegetarian",
+      "dairy free"
+    ],
+    "allergens": [
+      "gluten",
+      "grain",
+      "wheat"
+    ],
+    "summary": "Illustrative recipe: wheat pasta, tomatoes, basil and olive oil."
+  },
+  {
+    "id": 3,
+    "title": "Roasted vegetable quinoa bowl",
+    "diets": [
+      "vegan",
+      "vegetarian",
+      "gluten free",
+      "dairy free"
+    ],
+    "allergens": [],
+    "summary": "Illustrative recipe: quinoa, courgette, pepper and lemon."
+  },
+  {
+    "id": 4,
+    "title": "Salmon and green beans",
+    "diets": [
+      "pescetarian",
+      "gluten free",
+      "dairy free",
+      "ketogenic"
+    ],
+    "allergens": [
+      "seafood"
+    ],
+    "summary": "Illustrative recipe: salmon, green beans and olive oil."
+  },
+  {
+    "id": 5,
+    "title": "Spinach and feta omelette",
+    "diets": [
+      "vegetarian",
+      "gluten free",
+      "ketogenic"
+    ],
+    "allergens": [
+      "egg",
+      "dairy"
+    ],
+    "summary": "Illustrative recipe: eggs, spinach and feta."
+  },
+  {
+    "id": 6,
+    "title": "Apple cinnamon oats",
+    "diets": [
+      "vegan",
+      "vegetarian",
+      "dairy free"
+    ],
+    "allergens": [
+      "grain",
+      "gluten"
+    ],
+    "summary": "Illustrative recipe: oats, apple, cinnamon and water."
+  },
+  {
+    "id": 7,
+    "title": "Sesame tofu rice bowl",
+    "diets": [
+      "vegan",
+      "vegetarian",
+      "gluten free",
+      "dairy free"
+    ],
+    "allergens": [
+      "soy",
+      "sesame",
+      "grain"
+    ],
+    "summary": "Illustrative recipe: tofu, rice, sesame and vegetables."
+  },
+  {
+    "id": 8,
+    "title": "Chicken and roasted carrots",
+    "diets": [
+      "gluten free",
+      "dairy free",
+      "paleo"
+    ],
+    "allergens": [],
+    "summary": "Illustrative recipe: chicken, carrots and olive oil."
+  }
+]
