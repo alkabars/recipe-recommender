@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import requests
 from flask import Flask, render_template, request
 import bleach
+from demo_data import demo_get
 
 app = Flask(__name__)
 BASE_DIR = Path(__file__).resolve().parent
@@ -27,7 +28,16 @@ class RecipeAPIError(Exception):
         self.status = status
 
 
+def demo_mode():
+    return not os.environ.get("SPOONACULAR_API_KEY") or os.environ.get("RECIPE_DEMO_MODE") == "1"
+
+
 def api_get(path, params=None):
+    if demo_mode():
+        try:
+            return demo_get(path, params or {})
+        except LookupError:
+            raise RecipeAPIError("Recipe not found in demo dataset.", 404) from None
     key = os.environ.get("SPOONACULAR_API_KEY")
     if not key:
         raise RecipeAPIError("Recipe service is not configured.", 503)
@@ -99,10 +109,11 @@ def index():
     intoleranceList = source.getlist("intolerance[]")
     query = source.get("query", "").strip()
     context = dict(diet=diet, intoleranceList=intoleranceList, diets=diets,
-                   recipes=[], query=query, intoleranceOptions=intoleranceOptions)
+                   recipes=[], query=query, intoleranceOptions=intoleranceOptions,
+                   demo=demo_mode())
     if request.method == "GET":
         return render_template("index.html", **context)
-    params = {"number": 100, "offset": 0}
+    params = {"number": 3 if demo_mode() else 12, "offset": 0}
     if query:
         params["query"] = query
     if diet:
