@@ -1,208 +1,152 @@
-from flask import Flask, render_template, request #import flask library
-import requests #  import requests library
-import json #   import json library
-import re # import re library
+"""Flask backend for the recipe recommender."""
+import json
+import os
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
 
-app = Flask(__name__) #create a flask app
-spoonacular_api_base_url = 'https://api.spoonacular.com/' #spoonacular api base url
-spoonacular_complex_search_endpoint = 'recipes/complexSearch' # endpoint for complex search
-spoonacular_recipe_summary = 'summary' # endpoint for recipe summary
-# spoonacular_api_key = '5a83ebe6c5d744a9938a06ee1ab8a8ac'
-#spoonacular_api_key = 'a4c16ba3750e41b09919095fde43c1ee'
-spoonacular_api_key = '03dff108052c4b8b844798850217b65f'
+import requests
+from flask import Flask, render_template, request
+import bleach
 
-# open diets.json file and store it in diets variable to access in front end
-with open('diets.json') as dietJsonFile:
-    diets = json.load(dietJsonFile)
+app = Flask(__name__)
+BASE_DIR = Path(__file__).resolve().parent
+API_BASE = "https://api.spoonacular.com"
+SEARCH_PATH = "/recipes/complexSearch"
+SEARCH_FIELDS = {"query", "diet", "intolerances", "number", "offset"}
+TIMEOUT = (5, 15)
 
-# open intolerances.json file and store it in intoleranceOptions variable to access in front end
-with open('intolerances.json') as intoleranceJsonFile:
-    intoleranceOptions = json.load(intoleranceJsonFile)
+with (BASE_DIR / "diets.json").open(encoding="utf-8") as file:
+    diets = json.load(file)
+with (BASE_DIR / "intolerances.json").open(encoding="utf-8") as file:
+    intoleranceOptions = json.load(file)
 
-#route for home page
-@app.route('/', methods=['POST', 'GET'])
-def index():
-    #if user submits the search form (handle POST request)
-    if request.method == 'POST':
-        
-        #get the form data, diet, intolerance and query
-        diet = request.form.getlist('diet[]')
-        intoleranceList = request.form.getlist('intolerance[]')
-        query = request.form['query']
 
-        #convert list to string
-        intoleranceString = ','.join(intoleranceList)
-        dietString = ','.join(diet)
+class RecipeAPIError(Exception):
+    def __init__(self, message, status=502):
+        super().__init__(message)
+        self.status = status
 
-        #create the url with api key and number of recipes to return (100)
-        url = spoonacular_api_base_url + spoonacular_complex_search_endpoint + f'?apiKey={spoonacular_api_key}&number=100'
 
-        #if user has selected diet, add it to the url
-        if query:
-            url += f'&query={query}'
-
-        #if user has selected diet, add it to the url
-        if diet:
-            url += f'&diet={dietString}'
-
-        #if user has selected intolerance, add it to the url
-        if intoleranceString:
-            url += f'&intolerance={intoleranceString}'
-
-        #call spoonacular api
-        response = requests.get(url)
-
-        #store api response status code
-        responseStatus = response.status_code
-
-        #if api response status is 402, return html with error message
-        if responseStatus == 402:
-            return render_template(
-                'index.html',
-                diets=diets,
-                diet=diet,
-                intoleranceList=intoleranceList,
-                intoleranceOptions=intoleranceOptions,
-                error={
-                    "message": 'Sorry.. free daily quota from Spoonacular API (150 requests) exceeded, please try again after midnight'
-                }
-            )
-
-        #api call is successful, store api response as json
-        jsonResponse = response.json()
-
-        #store recipes from the api response in variable
-        recipes = jsonResponse['results']
-
-        #store total Recieps count in variable
-        totalResults = jsonResponse['totalResults']
-
-        #calculate the next pages recipe offset since api only returns 10 at a time 
-        newOffset = (jsonResponse['number'] + jsonResponse['offset'])
-
-        #detect if has next page based on newOffset and totalRecipes available
-        hasNextPage = newOffset < totalResults
-    
-        #store pagination data into object, for front end to access
-        paginateData = {
-            "total": totalResults,
-            "showing_total": newOffset if newOffset <= jsonResponse['totalResults'] else jsonResponse['totalResults'],
-            "next_page": f'{url}&offset={newOffset}' if hasNextPage else False
-        }
-        
-        #return html with all the above data
-        return render_template(
-            'index.html',
-            query=query,
-            diet=diet, 
-            intoleranceList=intoleranceList,
-            diets=diets, 
-            recipes=recipes,
-            paginateData=paginateData,
-            status=responseStatus,
-            intoleranceOptions=intoleranceOptions
+def api_get(path, params=None):
+    key = os.environ.get("SPOONACULAR_API_KEY")
+    if not key:
+        raise RecipeAPIError("Recipe service is not configured.", 503)
+    try:
+        response = requests.get(
+            API_BASE + path,
+            params={**(params or {}), "apiKey": key},
+            timeout=TIMEOUT,
+            allow_redirects=False,
         )
-    else:
-        #http request is GET
-
-        #get the query parameters from the url
-        diet = request.args.get('diet[]')
-        intoleranceList = request.args.get('intolerance[]')
-        query = request.args.get('query')
-
-        #if diet or intoleranceList is None, set it to empty list
-        if diet is None:
-            diet = []
-
-        if intoleranceList is None:
-            intoleranceList = []
-
-    #return html with all the above data
-    return render_template(
-        'index.html',
-        diet=diet,
-        intoleranceList=intoleranceList,
-        diets=diets,
-        recipes=[],
-        query=query,
-        intoleranceOptions=intoleranceOptions
-    )
+        if response.status_code == 402:
+            raise RecipeAPIError("Recipe service quota exceeded. Please try again later.", 402)
+        if response.status_code != 200:
+            raise RecipeAPIError("Recipe service is temporarily unavailable.")
+        data = response.json()
+        if not isinstance(data, dict):
+            raise RecipeAPIError("Unexpected recipe service response.")
+        return data
+    except (requests.RequestException, ValueError):
+        # Do not log the exception or request URL, which may contain a key.
+        raise RecipeAPIError("Recipe service is temporarily unavailable.") from None
 
 
-#route for getting recipes based on pagination
-@app.route('/get_recipes', methods=['POST'])
+def pagination_params(raw_url):
+    """Accept legacy pagination links, but never fetch a user-supplied URL."""
+    try:
+        parsed = urlsplit(raw_url)
+        if (parsed.scheme != "https" or parsed.netloc != "api.spoonacular.com"
+                or parsed.path != SEARCH_PATH or parsed.fragment):
+            raise ValueError
+        raw = parse_qs(parsed.query, max_num_fields=12)
+        if set(raw) - SEARCH_FIELDS or any(len(v) != 1 for v in raw.values()):
+            raise ValueError
+        params = {k: v[0] for k, v in raw.items()}
+        params["number"] = int(params.get("number", 100))
+        params["offset"] = int(params.get("offset", 0))
+        if not (1 <= params["number"] <= 100 and 0 <= params["offset"] <= 900):
+            raise ValueError
+        if any(len(str(v)) > 500 for v in params.values()):
+            raise ValueError
+        return params
+    except (ValueError, TypeError):
+        raise RecipeAPIError("Invalid pagination request.", 400) from None
+
+
+def search_recipes(params):
+    data = api_get(SEARCH_PATH, params)
+    try:
+        recipes = data["results"]
+        total = int(data["totalResults"])
+        next_offset = int(data["number"]) + int(data["offset"])
+        if not isinstance(recipes, list) or total < 0 or next_offset <= 0:
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        raise RecipeAPIError("Unexpected recipe service response.") from None
+    next_page = False
+    if next_offset < total and next_offset <= 900:
+        next_page = API_BASE + SEARCH_PATH + "?" + urlencode(
+            {**params, "offset": next_offset}
+        )
+    return recipes, {"total": total, "showing_total": min(next_offset, total),
+                     "next_page": next_page}
+
+
+@app.route("/", methods=["POST", "GET"])
+def index():
+    source = request.form if request.method == "POST" else request.args
+    diet = source.getlist("diet[]")
+    intoleranceList = source.getlist("intolerance[]")
+    query = source.get("query", "").strip()
+    context = dict(diet=diet, intoleranceList=intoleranceList, diets=diets,
+                   recipes=[], query=query, intoleranceOptions=intoleranceOptions)
+    if request.method == "GET":
+        return render_template("index.html", **context)
+    params = {"number": 100, "offset": 0}
+    if query:
+        params["query"] = query
+    if diet:
+        params["diet"] = ",".join(diet)
+    if intoleranceList:
+        params["intolerances"] = ",".join(intoleranceList)
+    try:
+        if any(len(str(v)) > 500 for v in params.values()):
+            raise RecipeAPIError("Search parameters are too long.", 400)
+        recipes, pagination = search_recipes(params)
+        context.update(recipes=recipes, paginateData=pagination, status=200)
+        return render_template("index.html", **context)
+    except RecipeAPIError as exc:
+        return render_template("index.html", **context,
+                               error={"message": str(exc)}), exc.status
+
+
+@app.route("/get_recipes", methods=["POST"])
 def getRecipes():
-    #set the api request url
-    url = request.form['url']
+    try:
+        params = pagination_params(request.form.get("url", ""))
+        recipes, pagination = search_recipes(params)
+        return {"data": recipes, "status": 200, "paginateData": pagination}
+    except RecipeAPIError as exc:
+        return {"message": str(exc), "status": exc.status, "data": []}, exc.status
 
-    #call spoonacular api
-    response = requests.get(url)
 
-    #store api response status code
-    responseStatus = response.status_code
-
-    #store api response as json
-    jsonResponse = response.json()
-
-    #store recipes response from api
-    recipes = jsonResponse['results']
-
-    #store total count of recipes
-    totalResults = jsonResponse['totalResults']
-
-    #calculate newOffset for next page of data
-    newOffset = (jsonResponse['number'] + jsonResponse['offset'])
-
-    #detect if has next page based on newOffset and totalRecipes available
-    hasNextPage = newOffset < totalResults
-
-    #replace old offset in url with new offset
-    newUrl = re.sub('(offset=\d*)', f'offset={newOffset}', url)
-
-    #set pagination data into dictonary
-    paginateData = {
-        "total": totalResults,
-        "showing_total": newOffset if newOffset <= jsonResponse['totalResults'] else jsonResponse['totalResults'],
-        "next_page": newUrl if hasNextPage else False
-    }
-
-    #return data as dictionary to js
-    return {
-        "data": recipes,
-        "status": responseStatus,
-        "paginateData": paginateData
-    }
-
-#route for getting recipe summary
-@app.route('/get_recipe_summary', methods=['POST'])
+@app.route("/get_recipe_summary", methods=["POST"])
 def getRecipeSummary():
-    #get the recipe id from the form data
-    recipe_id = request.form['recipe_id']
+    recipe_id = request.form.get("recipe_id", "")
+    if not recipe_id.isascii() or not recipe_id.isdecimal() or len(recipe_id) > 12:
+        return {"message": "Invalid recipe ID."}, 400
+    try:
+        data = api_get(f"/recipes/{recipe_id}/summary")
+        summary = data.get("summary")
+        if not isinstance(summary, str):
+            raise RecipeAPIError("Unexpected recipe service response.")
+        return {"recipe_summary": bleach.clean(summary,
+                tags={"b", "strong", "i", "em", "p", "br", "a"},
+                attributes={"a": ["href", "title"]},
+                protocols={"https", "http"}, strip=True)}
+    except RecipeAPIError as exc:
+        return {"message": str(exc)}, exc.status
 
-    #set the api request url
-    url = spoonacular_api_base_url + f'recipes/{recipe_id}/' + spoonacular_recipe_summary + f'?apiKey={spoonacular_api_key}'
-    
-    #call spoonacular api
-    response = requests.get(url)
 
-    #store api response status code
-    responseStatus = response.status_code
-
-    if responseStatus == 402:
-        return {
-            "message": 'Sorry.. free daily quota from Spoonacular API (150 requests) exceeded, please try again after midnight'
-        }
-
-    #store api response as json
-    jsonResponse = response.json()
-
-    #store recipes response from api
-    summary = jsonResponse['summary']
-
-    return {
-        "recipe_summary": summary
-    }
-
-#run the app
-if __name__ == '__main__':
-    app.run(debug=True)
+if __name__ == "__main__":
+    app.run(debug=False)
