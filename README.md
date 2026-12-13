@@ -1,22 +1,34 @@
-
 # Recipe Recommender System
 
-This web-based application provides personalized recipe recommendations based on user preferences and dietary restrictions. It was built using Flask for the backend and integrates external APIs for recipe suggestions.
+Undergraduate Computer Science final-year project: a Python/Flask application that searches for recipes using the Spoonacular API and user-provided dietary preferences and restrictions.
 
-## Features:
-- Input dietary preferences and restrictions.
-- Fetch personalized recipe recommendations via an API.
-- Simple and responsive user interface.
+## Technology
 
-## Technologies:
-- **Backend**: Flask (Python)
-- **Frontend**: HTML/CSS, Bootstrap
-- **API**: Spoonacular (or any other recipe API)
+- Python and Flask
+- Spoonacular REST API
+- JSON configuration for dietary options
+- HTML/CSS and Bootstrap (original front-end design)
 
-## Live Demo:
-You can try the app [here](https://scsproject.pythonanywhere.com).
+## Local development
 
-## How to Run Locally:
-1. Clone the repository: `git clone https://github.com/YOUR_USERNAME/recipe-recommender.git`
-2. Install dependencies: `pip install -r requirements.txt`
-3. Run the application: `flask run`
+```bash
+git clone https://github.com/alkabars/recipe-recommender.git
+cd recipe-recommender
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Set `SPOONACULAR_API_KEY` in your local shell or hosting environment using your own API credential. Never commit the value. Then run `flask --app app run`.
+
+The original UI and hosted demo have not been verified against this repository snapshot. The backend requires `templates/index.html` for the home page; restore the original template and associated assets if absent. The API endpoints can be exercised independently with mocked responses. A live Spoonacular account is required for real searches.
+
+## Security and limitations
+
+- Credentials are read from the environment, not embedded in source code or pagination links.
+- Outbound calls use fixed Spoonacular endpoints, parameter encoding, timeouts and no redirects.
+- Pagination inputs and recipe identifiers are validated; recipe summary HTML is sanitized.
+- Debug mode is disabled by default when executing the script directly.
+- This educational application does not guarantee allergen safety or medical suitability of recipes. Upstream API data may be incomplete.
+
+This is an undergraduate software project, not a clinical nutrition tool or a research publication.
