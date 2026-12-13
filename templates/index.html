@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipe Recommender</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script defer src="{{ url_for('static', filename='recipes.js') }}"></script>
+</head>
+<body>
+<main class="layout">
+<header>
+<p class="eyebrow">COMPUTER SCIENCE · UNDERGRADUATE PROJECT</p>
+<h1>Recipe Recommender</h1>
+<p>Explore recipes by ingredient, dietary preference and ingredient exclusions.</p>
+</header>
+{% if demo %}
+<aside class="notice" role="status"><strong>Offline demonstration</strong><br>Results are fictional examples from a small local dataset, not live Spoonacular data. Some filter combinations have no sample matches.</aside>
+{% else %}
+<p class="eyebrow">LIVE SPOONACULAR SEARCH</p>
+{% endif %}
+<form class="panel" method="post" action="{{ url_for('index') }}">
+<label for="query">Search ingredients or recipe names</label>
+<input id="query" name="query" type="search" value="{{ query }}" placeholder="e.g. chickpeas" maxlength="200">
+<details>
+<summary>Dietary preferences</summary>
+<div class="options">
+{% for item in diets %}
+<label><input type="checkbox" name="diet[]" value="{{ item.name }}" {% if item.name in diet %}checked{% endif %}> {{ item.name }}</label>
+{% endfor %}
+</div>
+</details>
+<details>
+<summary>Ingredient exclusions</summary>
+<div class="options">
+{% for item in intoleranceOptions %}
+<label><input type="checkbox" name="intolerance[]" value="{{ item.name }}" {% if item.name in intoleranceList %}checked{% endif %}> {{ item.name }}</label>
+{% endfor %}
+</div>
+</details>
+<p class="muted">Educational tool only. Always verify ingredients and cross-contact risks independently. Filters cannot guarantee allergen safety or medical suitability.</p>
+<div class="actions"><button type="submit">Find recipes</button><a href="{{ url_for('index') }}">Clear filters</a></div>
+</form>
+{% if error %}<p class="notice" role="alert">{{ error.message }}</p>{% endif %}
+<section aria-labelledby="results-heading">
+<h2 id="results-heading">Results</h2>
+{% if paginateData %}
+<p id="count" role="status">Showing {{ paginateData.showing_total }} of {{ paginateData.total }} matches.</p>
+{% elif not error %}<p id="count" role="status">Choose a search or browse by submitting an empty search.</p>{% else %}<p id="count" role="status"></p>{% endif %}
+<div id="results" class="results">
+{% for recipe in recipes %}
+<article class="recipe">
+<h3>{{ recipe.title }}</h3>
+<button type="button" class="summary-button" data-id="{{ recipe.id }}">Show summary</button>
+<p class="recipe-summary" role="status" hidden></p>
+</article>
+{% endfor %}
+</div>
+{% if paginateData and paginateData.total == 0 %}<p>No matching recipes. Try another search or fewer filters.</p>{% endif %}
+{% if paginateData and paginateData.next_page %}
+<button id="next-page" type="button" data-url="{{ paginateData.next_page }}">Load more recipes</button>
+{% endif %}
+<p id="message" role="status"></p>
+</section>
+<footer>Original undergraduate project; interface and security improvements added in December 2026 with AI assistance.</footer>
+</main>
+</body>
+</html>
